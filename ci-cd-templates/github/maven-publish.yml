@@ -1,0 +1,52 @@
+name: Maven Publish & CI
+
+on:
+  push:
+    branches: [ "main" ] # main branch'e push yapıldığında tetikle
+  pull_request:
+    types: [opened, synchronize, reopened] # PR açıldığında veya güncellendiğinde tetikle
+
+jobs:
+  build:
+    runs-on: ubuntu-latest # GitHub-hosted runner (Ubuntu)
+
+    steps:
+    # 1. Kodu repository'den çek
+    - name: Checkout code
+      uses: actions/checkout@v3
+
+    # 2. JDK 17 ortamını hazırla
+    - name: Set up JDK 17
+      uses: actions/setup-java@v3
+      with:
+        java-version: '17'
+        distribution: 'temurin' # Eclipse Temurin dağıtımı
+        # Maven cache konfigürasyonu (settings.xml vb. için opsiyonel, genelde cache action ile yapılır)
+        cache: 'maven'
+
+    # 3. Bağımlılıkları Cache'le (Senior Optimizasyon)
+    # actions/setup-java 'cache: maven' parametresiyle bunu otomatik yapar ama 
+    # manuel kontrol için 'actions/cache' kullanımı da yaygındır. 
+    # Aşağıdaki adım setup-java'nın built-in cache özelliği olduğu için opsiyoneldir 
+    # ama çalışma mantığını göstermek için eklenmiştir.
+    - name: Cache Maven packages
+      uses: actions/cache@v3
+      with:
+        path: ~/.m2
+        key: ${{ runner.os }}-m2-${{ hashFiles('**/pom.xml') }}
+        restore-keys: ${{ runner.os }}-m2
+
+    # 4. Build ve Test
+    # Wrapper (mvnw) varsa onu kullanmak best practice'dir, yoksa 'mvn'
+    - name: Build with Maven
+      run: mvn clean package -DskipTests
+    
+    - name: Run Tests
+      run: mvn test
+
+    # 5. Opsiyonel: Build artifact'ini sakla (Örn: JAR dosyası)
+    - name: Upload Build Artifact
+      uses: actions/upload-artifact@v3
+      with:
+        name: spring-boot-app
+        path: target/*.jar

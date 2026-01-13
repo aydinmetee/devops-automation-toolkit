@@ -1,0 +1,79 @@
+pipeline {
+    agent any
+
+    tools {
+        // Jenkins üzerinde tanımlı "maven-3.8" ve "jdk-17" adlarına referans
+        // Bu isimler Jenkins Global Tool Configuration'da ayarlanmış olmalıdır.
+        maven 'maven-3.8' 
+        jdk 'jdk-17'
+    }
+
+    environment {
+        // Proje geneli ortam değişkenleri
+        APP_NAME = 'spring-boot-app'
+        DOCKER_IMAGE = "my-docker-registry/${APP_NAME}:${BUILD_NUMBER}"
+    }
+
+    stages {
+        stage('Checkout') {
+            steps {
+                echo 'Checking out source code...'
+                checkout scm
+            }
+        }
+
+        stage('Build') {
+            steps {
+                echo 'Building the application...'
+                sh 'mvn clean package -DskipTests'
+            }
+        }
+
+        stage('Unit Tests') {
+            steps {
+                echo 'Running unit tests...'
+                sh 'mvn test'
+            }
+            post {
+                always {
+                    junit '**/target/surefire-reports/*.xml'
+                }
+            }
+        }
+
+        stage('Code Quality') {
+            steps {
+                // SonarQube analizi için örnek blok
+                // "SonarQube" Jenkins'te tanımlı sunucu adı olmalı
+                echo 'Analyzing code quality with SonarQube...'
+                withSonarQubeEnv('SonarQube') {
+                    // Genellikle: sh 'mvn sonar:sonar'
+                    echo "Mocking SonarQube analysis..." 
+                    sh 'echo "Running SonarQube Quality Gate check..."' 
+                }
+            }
+        }
+
+        stage('Docker Build') {
+            steps {
+                // Docker imajı oluşturma adımı
+                echo 'Building Docker image...'
+                // Dockerfile'ın proje kök dizininde olduğu varsayılır
+                sh "docker build -t ${DOCKER_IMAGE} ."
+            }
+        }
+    }
+
+    post {
+        always {
+            echo 'Pipeline finished.'
+            script {
+                if (currentBuild.result == 'SUCCESS') {
+                    echo "Build Successful!"
+                } else {
+                    echo "Build Failed/Unstable!"
+                }
+            }
+        }
+    }
+}
